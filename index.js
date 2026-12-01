@@ -6,7 +6,7 @@ const PORT = 8000;
 app.use(express.json());
 
 app.get('/', (req, res) => {
-  res.send('Hello from the server!');
+  res.send('Hello from the server!!');
 });
 
 app.listen(PORT, () => {
