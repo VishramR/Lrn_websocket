@@ -1,4 +1,5 @@
 import express from 'express';
+import { matchRouter } from './src/routes/matches.js';
 
 const app = express();
 const PORT = 8000;
@@ -6,8 +7,10 @@ const PORT = 8000;
 app.use(express.json());
 
 app.get('/', (req, res) => {
-  res.send('Hello from the server!!');
+  res.send('Hello from the server!');
 });
+
+app.use("/matches", matchRouter)
 
 app.listen(PORT, () => {
   console.log(`Server is listening at http://localhost:${PORT}`);
