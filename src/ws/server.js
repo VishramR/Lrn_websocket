@@ -1,4 +1,5 @@
 import {WebSocket, WebSocketServer} from "ws"
+import { wsArcjet } from "../arcjet.js"
 
 function sendJson(socket, payload){
     if(socket.readyState !== WebSocket.OPEN) return
@@ -14,15 +15,59 @@ function broadcast(wss, payload){
     }
 }
 
+function rejectUpgrade(socket, statusCode, statusText, message){
+    if(socket.destroyed || !socket.writable) return socket.destroy()
+
+    const body = `${message}\n`
+    const response = [
+        `HTTP/1.1 ${statusCode} ${statusText}`,
+        "Connection: close",
+        "Content-Type: text/plain; charset=utf-8",
+        `Content-Length: ${Buffer.byteLength(body)}`,
+        "",
+        body
+    ].join("\r\n")
+
+    socket.end(response, () => socket.destroy())
+}
+
 export function attachWebSocketServer(server){
     const wss = new WebSocketServer({
-        server,
+        noServer: true,
         path: "/ws",
         maxPayload: 1024 * 1024,
     })
 
-    wss.on("connection", (socket) => {
+    server.on("upgrade", async(req, socket, head) => {
+        if(req.url?.split("?")[0] !== "/ws"){
+            rejectUpgrade(socket, 400, "Bad Request", "Invalid WebSocket path")
+            return
+        }
 
+        try {
+            if(wsArcjet){
+                const decision = await wsArcjet.protect(req)
+
+                if(decision.isDenied()){
+                    if(decision.reason.isRateLimit()){
+                        rejectUpgrade(socket, 429, "Too Many Requests", "Rate limit exceeded")
+                    } else {
+                        rejectUpgrade(socket, 403, "Forbidden", "Access denied")
+                    }
+                    return
+                }
+            }
+
+            wss.handleUpgrade(req, socket, head, (ws) => {
+                wss.emit("connection", ws, req)
+            })
+        } catch (error) {
+            console.error("WS upgrade error", error)
+            socket.destroy()
+        }
+    })
+
+    wss.on("connection", (socket) => {
         socket.isAlive = true
         socket.on("pong", () => {socket.isAlive = true})
 
