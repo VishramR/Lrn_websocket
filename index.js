@@ -2,6 +2,7 @@ import express from 'express';
 import http from "http"
 import { matchRouter } from './src/routes/matches.js';
 import { attachWebSocketServer } from './src/ws/server.js';
+import { securityMiddleware } from './src/arcjet.js';
 
 
 const PORT = Number(process.env.PORT || 8000);
@@ -15,6 +16,8 @@ app.use(express.json());
 app.get('/', (req, res) => {
   res.send('Hello from the server!');
 });
+
+app.use(securityMiddleware())
 
 app.use("/matches", matchRouter)
 
